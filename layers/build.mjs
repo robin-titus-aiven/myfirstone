@@ -28,6 +28,7 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
   canvas:active{cursor:grabbing}
   .panel{position:fixed;right:20px;bottom:20px;width:260px;padding:16px 18px;background:#0B0F1A;border:1px solid #1F2430;border-radius:4px;font:12px "Geist Mono",ui-monospace,monospace;color:#9AA1AF;text-transform:uppercase;letter-spacing:.06em;max-height:calc(100vh - 40px);overflow:auto}
   .panel h2{margin:16px 0 8px;font:inherit;color:#fff}
+  .panel h2:first-child{margin-top:0}
   .row{display:flex;justify-content:space-between;margin:12px 0 6px}
   .row b{font-weight:400;color:#5FFA74}
   input[type=range]{width:100%;margin:0;accent-color:#5FFA74;cursor:pointer}
@@ -44,6 +45,7 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
 </style></head>
 <body><canvas id="c"></canvas>
 <div class="panel">
+  <h2>Animation</h2>
   <label class="switch"><span>Data flow <small>(F)</small></span><input id="flow" type="checkbox" checked><i></i></label>
   <label class="switch"><span>Sway</span><input id="sway" type="checkbox" checked><i></i></label>
   <h2>Layers</h2>
