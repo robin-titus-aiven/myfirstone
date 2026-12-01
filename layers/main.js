@@ -82,10 +82,20 @@ function flat(pts, r, y, color) {
 }
 const rect = (cx, cz, w, d) => [[cx - w / 2, cz - d / 2], [cx + w / 2, cz - d / 2], [cx + w / 2, cz + d / 2], [cx - w / 2, cz + d / 2]];
 
-// dark card tile with a hairline outline in `color`
-function outlinedTile(parent, cx, cz, size, y, fill, line, w = 0.05) {
-  parent.add(slab(rect(cx, cz, size, size), 0.12, y + 0.04, 0.04, fill, fill, 0.008));
-  parent.add(ring(rect(cx, cz, size, size), rect(cx, cz, size - 2 * w, size - 2 * w), 0.12, y + 0.052, line));
+// Grayscale palette: what a layer's colours become when its Color switch is off. These are exactly
+// the cloud layer's own colours: card tiles, a border-strong hairline, elevated slabs.
+const GREY = { tile: C.card, line: C.borderStrong, slabTop: C.elev, slabSide: 0x1e2536, label: 0x9aa1af };
+function greyTo(obj, top, side = top) {
+  [].concat(obj.material).forEach((m, i) => { m.userData.grey = i === 0 ? top : side; });
+  return obj;
+}
+
+// dark card tile with a hairline outline; `grey` opts it into the grayscale palette
+function outlinedTile(parent, cx, cz, size, y, fill, line, w = 0.05, grey = false) {
+  const t = slab(rect(cx, cz, size, size), 0.12, y + 0.04, 0.04, fill, fill, 0.008);
+  const r = ring(rect(cx, cz, size, size), rect(cx, cz, size - 2 * w, size - 2 * w), 0.12, y + 0.052, line);
+  if (grey) { greyTo(t, GREY.tile); greyTo(r, GREY.line); }
+  parent.add(t, r);
 }
 
 const sprites = [];
@@ -103,7 +113,7 @@ function spriteFrom(c, w, h) {
   // The quad faces the camera (so type stays upright), but each pixel takes the depth of the
   // horizontal surface it lies on. Slabs above then occlude labels exactly as they occlude the tile.
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex }, size: { value: new THREE.Vector2(w, h) }, gray: { value: 0 } },
+    uniforms: { map: { value: tex }, size: { value: new THREE.Vector2(w, h) }, gray: { value: 0 }, greyColor: { value: new THREE.Color(0x9aa1af) } },
     transparent: true, depthTest: true, depthWrite: false,
     vertexShader: `
       uniform vec2 size;
@@ -121,12 +131,13 @@ function spriteFrom(c, w, h) {
     fragmentShader: `
       uniform sampler2D map;
       uniform float gray;
+      uniform vec3 greyColor;
       varying vec2 vUv;
       varying float vDepth;
       void main() {
         vec4 t = texture2D(map, vUv);
         if (t.a < 0.01) discard;
-        t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(0.2126, 0.7152, 0.0722))), gray);
+        t.rgb = mix(t.rgb, greyColor, gray);
         gl_FragColor = t;
         gl_FragDepth = vDepth;
         #include <colorspace_fragment>
@@ -235,7 +246,7 @@ const SERVICES = [
 for (const [i, j, name, col] of SERVICES) {
   const [x, z] = cell(i, j);
   if (!name) { outlinedTile(data, x, z, 2.7, 0, C.elev, C.border, 0.03); continue; }
-  outlinedTile(data, x, z, 2.7, 0, C.card, col);
+  outlinedTile(data, x, z, 2.7, 0, C.card, col, 0.05, true);
   data.add(anchor(textSprite([name], hex(col), { size: LABEL }), x, 0.06, z));
 }
 
@@ -251,14 +262,16 @@ top.add(flat(LINSET(T, w0), 0.4, TOP_Y + 0.002, C.elev));
 const GAP = PITCH - 2.7, PAD = T - (PITCH + 1.35);
 const ts = T - PAD - GAP / 2, q = GAP / 2 + ts / 2;
 for (const [x, z, lines] of [[-q, -q, ["MCP", "SERVER"]], [-q, q, ["AIVEN", "RUNTIME"]], [q, -q, ["OBSERVABILITY"]]]) {
-  outlinedTile(top, x, z, ts, TOP_Y, C.card, C.green, 0.045);
+  outlinedTile(top, x, z, ts, TOP_Y, C.card, C.green, 0.045, true);
   top.add(anchor(textSprite(lines, hex(C.green), { size: LABEL }), x, TOP_Y + 0.1, z));
 }
 
 // platform layer: the Aiven Platform. A green slab carrying four dark tiles, one per stage.
 const platform = new THREE.Group();
 world.add(platform);
-platform.add(slab(rect(0, 0, DATA_L, DATA_L), 0.45, PLAT_Y, 0.42, C.green, 0x2a8f3d, 0.04));
+platform.add(greyTo(slab(rect(0, 0, DATA_L, DATA_L), 0.45, PLAT_Y, 0.42, C.green, 0x2a8f3d, 0.04), GREY.slabTop, GREY.slabSide));
+// rim line: the slab's own green in colour (so unseen), the cloud layer's rim in grayscale
+platform.add(greyTo(ring(rect(0, 0, DATA_L, DATA_L), rect(0, 0, DATA_L - 0.09, DATA_L - 0.09), 0.45, PLAT_Y + 0.002, C.green), GREY.line));
 // Five of the data layer's 2.7 tiles along the front edges, under OpenSearch, Kafka, PG, Valkey and
 // ClickHouse, read in order from the left corner round the front: Find, Start, Run, Pay, Scale.
 const PLAT = [
@@ -269,23 +282,22 @@ const PLAT = [
   [2, 2, "SCALE", []],
 ].map(([i, j, title, caption]) => ({ pos: cell(i, j), title, caption }));
 for (const { pos: [x, z], title, caption } of PLAT) {
-  platform.add(slab(rect(x, z, 2.7, 2.7), 0.15, PLAT_Y + 0.05, 0.05, 0x090c14, 0x090c14, 0.01));
+  outlinedTile(platform, x, z, 2.7, PLAT_Y, 0x090c14, 0x090c14, 0.03, true);   // outline only appears in grayscale
   platform.add(anchor(titledSprite(title, caption, hex(C.green)), x, PLAT_Y + 0.1, z, 1.4));
 }
 
 // ---------- controls: layer visibility and distance between layers ----------
 const layers = { runtime: top, data, platform, cloud };
 
-// colour <-> grayscale for a whole layer: every material goes to its own luminance and back
+// colour <-> grayscale for a whole layer: tagged materials swap to their grayscale palette and back
 function setGray(group, gray) {
   group.traverse((o) => {
     if (!o.material) return;
     for (const m of [].concat(o.material)) {
       if (m.isShaderMaterial) { m.uniforms.gray.value = gray ? 1 : 0; continue; }
-      if (!m.color) continue;
+      if (m.userData.grey === undefined) continue;
       m.userData.col ??= m.color.clone();
-      if (gray) { const c = m.userData.col, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; m.color.setRGB(l, l, l); }
-      else m.color.copy(m.userData.col);
+      if (gray) m.color.setHex(m.userData.grey); else m.color.copy(m.userData.col);
     }
   });
 }
