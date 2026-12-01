@@ -91,18 +91,48 @@ function outlinedTile(parent, cx, cz, size, y, fill, line, w = 0.05) {
 const sprites = [];
 const lineMats = [];   // flow streak materials, kept in sync with the canvas size
 function anchor(s, x, y, z, lift = 0.6) {
-  s.userData = { p: new THREE.Vector3(x, y, z), lift };
+  s.userData = { p: new THREE.Vector3(x, y, z), lift: 0 };   // lift unused: labels get their depth from the surface
   sprites.push(s);
   return s;
 }
+const labelGeo = new THREE.PlaneGeometry(1, 1);
 function spriteFrom(c, w, h) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  s.scale.set(w, h, 1);
-  s.renderOrder = 3;   // labels sit above the data-flow layer
-  return s;
+  // The quad faces the camera (so type stays upright), but each pixel takes the depth of the
+  // horizontal surface it lies on. Slabs above then occlude labels exactly as they occlude the tile.
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: tex }, size: { value: new THREE.Vector2(w, h) } },
+    transparent: true, depthTest: true, depthWrite: false,
+    vertexShader: `
+      uniform vec2 size;
+      varying vec2 vUv;
+      varying float vDepth;
+      void main() {
+        vUv = uv;
+        vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec2 off = position.xy * size;
+        vec3 n = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);     // world up, in view space
+        float z = c.z - dot(n.xy, off) / n.z;                                   // where this pixel meets the surface
+        vDepth = (projectionMatrix * vec4(c.xy + off, z, 1.0)).z * 0.5 + 0.5 - 0.0002;
+        gl_Position = projectionMatrix * vec4(c.xy + off, c.z, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D map;
+      varying vec2 vUv;
+      varying float vDepth;
+      void main() {
+        vec4 t = texture2D(map, vUv);
+        if (t.a < 0.01) discard;
+        gl_FragColor = t;
+        gl_FragDepth = vDepth;
+        #include <colorspace_fragment>
+      }`,
+  });
+  const m = new THREE.Mesh(labelGeo, mat);
+  m.renderOrder = 3;
+  return m;
 }
 function textSprite(lines, color, { size = 62, w = 4.4, spacing = 3 } = {}) {
   const cw = 1024, ch = 256;
@@ -295,9 +325,9 @@ canvas.addEventListener("dblclick", () => { az = baseAz; userT = 0; });
 
 // ---------- data flow ----------
 // Neutral dashed guides link tiles; a tiny dot travels along them and leaves a trace that fades. Vertical channels join each
-// cloud tile to its service and each service to the runtime tile(s) above it. Horizontal channels
-// join neighbouring services on the data layer. Everything is neutral grey. Drawn x-ray
-// (no depth test), beneath the labels.
+// provider tile to the tile above it, and each service to the runtime tile(s) above it. Horizontal channels
+// join neighbouring services on the data layer. Everything is neutral grey and depth-tested,
+// so the opaque slabs hide whatever lies beneath them.
 const flow = new THREE.Group();
 scene.add(flow);
 const FLOW_GREY = 0x4f5156;               // flow stays neutral so it never competes with the layers
@@ -307,21 +337,21 @@ const TAIL = 1.7;                        // longest visible trace behind the dot
 const TRAVEL = 0.62, FADE = 0.3;          // share of the cycle spent travelling / fading the trace out
 const unit = new LineGeometry().setPositions([0, 0, 0, 1, 0, 0]);
 function streak(color) {
-  const m = new LineMaterial({ color, linewidth: TRAIL_PX, depthTest: false, depthWrite: false, transparent: true });
+  const m = new LineMaterial({ color, linewidth: TRAIL_PX, depthTest: true, depthWrite: false, transparent: true });
   m.resolution.set(innerWidth, innerHeight);
   lineMats.push(m);
   const trail = new Line2(unit, m);
   trail.renderOrder = 2;
   trail.visible = false;
   flow.add(trail);
-  const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color, depthTest: false, depthWrite: false, transparent: true }));
+  const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color, depthTest: true, depthWrite: false, transparent: true }));
   head.renderOrder = 2;
   head.visible = false;
   flow.add(head);
   return { trail, head };
 }
 function dot(color) {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color, depthTest: false, depthWrite: false, transparent: true }));
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color, depthTest: true, depthWrite: false, transparent: true }));
   m.renderOrder = 1;
   m.scale.setScalar(0.1);
   flow.add(m);
@@ -350,7 +380,7 @@ let phaseN = 0;
 // a, b: (out: Vector3) => void filling the end points each frame. lo / hi: the layers it joins.
 function channel(a, b, back, lo, hi) {
   const guide = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-    new THREE.LineDashedMaterial({ color: C.borderStrong, dashSize: 0.14, gapSize: 0.14, depthTest: false }));
+    new THREE.LineDashedMaterial({ color: C.borderStrong, dashSize: 0.14, gapSize: 0.14, depthTest: true }));
   guide.renderOrder = 1;
   flow.add(guide);
   channels.push({ a, b, guide, phase: (phaseN++ * 0.137) % 1, la: LAYER[lo].g, lb: LAYER[hi].g, ends: [dot(C.borderStrong), dot(C.borderStrong)], fwd: streak(FLOW_GREY), back: back ? streak(FLOW_GREY) : null });
