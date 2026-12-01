@@ -15,12 +15,13 @@ const C = {
 const hex = (n) => "#" + n.toString(16).padStart(6, "0");
 const MONO = '"Geist Mono", ui-monospace, Menlo, monospace';
 
-const LABEL = 64;         // one label size for every layer
+const LABEL = 72;         // one label size for every layer
 const PITCH = 3;          // data grid pitch
 const DATA_L = 9.9;       // data slab side
 const TOP_L = DATA_L;   // runtime slab side, same footprint as the other layers
 const TOP_Y = 3.0;        // runtime slab surface height
-const DROP_Y = -3.7;      // cloud tiles height
+const PLAT_Y = -4.6;      // platform slab surface height
+const DROP_Y = -7.6;      // cloud tiles height
 const ELEV = 23 * Math.PI / 180;
 
 // ---------- renderer / camera ----------
@@ -117,6 +118,27 @@ function textSprite(lines, color, { size = 62, w = 4.4, spacing = 3 } = {}) {
   return spriteFrom(c, w, w * ch / cw);
 }
 
+// title with a smaller caption underneath (platform tiles)
+function titledSprite(title, caption, color) {
+  const cw = 1024, ch = 320, SUB = 46, SUBLH = 60;
+  const c = document.createElement("canvas");
+  c.width = cw; c.height = ch;
+  const g = c.getContext("2d");
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const total = LABEL * 1.3 + 8 + caption.length * SUBLH;
+  let y = (ch - total) / 2 + LABEL * 0.65;
+  g.fillStyle = color;
+  g.font = `400 ${LABEL}px ${MONO}`;
+  g.letterSpacing = "3px";
+  g.fillText(title, cw / 2, y);
+  g.fillStyle = C.muted;
+  g.font = `400 ${SUB}px ${MONO}`;
+  g.letterSpacing = "0px";
+  y += LABEL * 0.65 + 8 + SUBLH / 2;
+  for (const line of caption) { g.fillText(line, cw / 2, y); y += SUBLH; }
+  return spriteFrom(c, 4.4, 4.4 * ch / cw);
+}
+
 // simplified brand marks in neutral grey
 function logoSprite(kind) {
   const cw = 1024, ch = 256;
@@ -201,11 +223,38 @@ for (const [x, z, lines] of [[-q, -q, ["MCP", "SERVER"]], [-q, q, ["AIVEN", "RUN
   top.add(anchor(textSprite(lines, hex(C.green), { size: LABEL }), x, TOP_Y + 0.1, z));
 }
 
-// ---------- controls: distance between layers ----------
-let gapTop = TOP_Y, gapBottom = -DROP_Y;   // layer 1 -> 2, layer 2 -> 3
+// platform layer: the Aiven Platform. A green slab carrying four dark tiles, one per stage.
+const platform = new THREE.Group();
+world.add(platform);
+platform.add(slab(rect(0, 0, DATA_L, DATA_L), 0.45, PLAT_Y, 0.42, C.green, 0x2a8f3d, 0.04));
+// A 2x2 block of the same 2.7 tiles as the data layer, sitting under Kafka, PG, DataHub and Valkey
+// and read clockwise: Find (left) > Start (back) > Run (right) > Pay (front).
+const PLAT = [
+  [1, 0, "FIND", ["website, docs,", "console"]],
+  [1, 1, "START", ["sign-up, identity,", "control plane"]],
+  [2, 1, "RUN", ["fleet, clouds, SRE"]],
+  [2, 0, "PAY", ["billing, metering,", "FinOps"]],
+].map(([i, j, title, caption]) => ({ pos: cell(i, j), title, caption }));
+for (const { pos: [x, z], title, caption } of PLAT) {
+  platform.add(slab(rect(x, z, 2.7, 2.7), 0.15, PLAT_Y + 0.05, 0.05, 0x090c14, 0x090c14, 0.01));
+  platform.add(anchor(titledSprite(title, caption, hex(C.green)), x, PLAT_Y + 0.1, z, 1.4));
+}
+{ // slab name, set in the empty corner like the reference
+  const [x, z] = cell(0, 0);
+  platform.add(anchor(textSprite(["PLATFORM"], "#05080f", { size: LABEL }), x, PLAT_Y + 0.02, z, 0.6));
+}
+
+// ---------- controls: layer visibility and distance between layers ----------
+const layers = { runtime: top, data, platform, cloud };
+for (const [k, g] of Object.entries(layers)) {
+  const el = document.getElementById("vis-" + k);
+  el.addEventListener("change", () => { g.visible = el.checked; });
+}
+let gapTop = TOP_Y, gapPlat = -PLAT_Y, gapCloud = PLAT_Y - DROP_Y;   // runtime>data, data>platform, platform>cloud
 const sliders = [
   ["gap-top", (v) => (gapTop = v), TOP_Y],
-  ["gap-bottom", (v) => (gapBottom = v), -DROP_Y],
+  ["gap-plat", (v) => (gapPlat = v), -PLAT_Y],
+  ["gap-cloud", (v) => (gapCloud = v), PLAT_Y - DROP_Y],
 ];
 for (const [id, set, def] of sliders) {
   const el = document.getElementById(id), out = document.getElementById(id + "-v");
@@ -222,15 +271,15 @@ function place() {
   const sway = userT > 0 ? 0 : Math.sin(performance.now() / 2600) * 0.07;
   const a = az + sway;
   camera.position.set(Math.sin(a) * Math.cos(ELEV) * camDist, Math.sin(ELEV) * camDist, Math.cos(a) * Math.cos(ELEV) * camDist);
-  camera.lookAt(0, -0.45 + ((gapTop - TOP_Y) + (-gapBottom - DROP_Y)) / 2, 0);
+  camera.lookAt(0, (gapTop - gapPlat - gapCloud) / 2 - 0.1, 0);   // centre of the stack
 }
 
 function resize() {
   const w = innerWidth, hgt = innerHeight;
   renderer.setSize(w, hgt, false);
   for (const m of lineMats) m.resolution.set(w, hgt);
-  const spread = Math.max(0, gapTop - TOP_Y) + Math.max(0, gapBottom + DROP_Y);
-  const viewH = 15.6 + spread * 0.95, viewW = 19.0 + spread * 0.2;
+  const ext = gapTop + gapPlat + gapCloud - 10.6;   // growth over the default stack height
+  const viewH = Math.max(13, 19.2 + ext * 0.95), viewW = 21.0 + Math.max(0, ext) * 0.2;
   const asp = w / hgt;
   let vh = viewH, vw = viewH * asp;
   if (vw < viewW) { vw = viewW; vh = viewW / asp; }
@@ -291,42 +340,52 @@ const dotTex = (() => {
 })();
 
 const named = SERVICES.filter((r) => r[2]);
-const byCell = Object.fromEntries(named.map((r) => [r[0] + "," + r[1], r]));
 const channels = [];
-// a, b: (out: Vector3) => void filling the end points each frame (layer gaps are live)
-function channel(a, b, color, phase, back) {
+const LAYER = {   // each layer's group and the height flows attach to (layer gaps are live)
+  runtime: { g: top, y: () => gapTop + 0.1 },
+  data: { g: data, y: () => 0.08 },
+  platform: { g: platform, y: () => -gapPlat + 0.08 },
+  cloud: { g: cloud, y: () => -(gapPlat + gapCloud) + 0.08 },
+};
+let phaseN = 0;
+// a, b: (out: Vector3) => void filling the end points each frame. lo / hi: the layers it joins.
+function channel(a, b, back, lo, hi) {
   const guide = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
     new THREE.LineDashedMaterial({ color: C.borderStrong, dashSize: 0.14, gapSize: 0.14, depthTest: false }));
   guide.renderOrder = 1;
   flow.add(guide);
-  channels.push({ a, b, guide, phase, ends: [dot(C.borderStrong), dot(C.borderStrong)], fwd: streak(FLOW_GREY), back: back ? streak(FLOW_GREY) : null });
+  channels.push({ a, b, guide, phase: (phaseN++ * 0.137) % 1, la: LAYER[lo].g, lb: LAYER[hi].g, ends: [dot(C.borderStrong), dot(C.borderStrong)], fwd: streak(FLOW_GREY), back: back ? streak(FLOW_GREY) : null });
 }
-const vert = (x, z, yLo, yHi) => [(o) => o.set(x, yLo(), z), (o) => o.set(x, yHi(), z)];
+const vert = (x, z, lo, hi) => [(o) => o.set(x, LAYER[lo].y(), z), (o) => o.set(x, LAYER[hi].y(), z)];
 
-// cloud -> service (the five cells that have a provider tile)
-named.forEach(([i, j, , col], n) => {
-  if (!(j === 0 || i === 2)) return;
-  const [x, z] = cell(i, j);
-  channel(...vert(x, z, () => -gapBottom + 0.08, () => 0.08), col, n / 7, false);
-});
-// service -> runtime tile (centre of the overlap of their footprints)
-const RT = [[-q, -q], [-q, q], [q, -q]];
-named.forEach(([i, j, , col], n) => {
-  const [cx, cz] = cell(i, j);
-  for (const [rx, rz] of RT) {
-    const x0 = Math.max(cx - 1.35, rx - ts / 2), x1 = Math.min(cx + 1.35, rx + ts / 2);
-    const z0 = Math.max(cz - 1.35, rz - ts / 2), z1 = Math.min(cz + 1.35, rz + ts / 2);
-    if (x1 - x0 > 0.5 && z1 - z0 > 0.5) channel(...vert((x0 + x1) / 2, (z0 + z1) / 2, () => 0.08, () => gapTop + 0.1), col, (n + 3) / 7, true);
-  }
-});
+// vertical channels sit at the centre of the overlap of two tiles' footprints
+const sq = (cx, cz, h) => ({ cx, cz, h });
+const T_CLOUD = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]].map(([i, j]) => sq(...cell(i, j), 1.35));
+const T_DATA = named.map(([i, j]) => sq(...cell(i, j), 1.35));
+const T_PLAT = PLAT.map(({ pos: [x, z] }) => sq(x, z, 1.35));
+const T_RUN = [[-q, -q], [-q, q], [q, -q]].map(([x, z]) => sq(x, z, ts / 2));
+function links(lowT, upT, lo, hi, back, mode) {
+  const found = [];
+  lowT.forEach((l, li) => upT.forEach((u, ui) => {
+    const x0 = Math.max(l.cx - l.h, u.cx - u.h), x1 = Math.min(l.cx + l.h, u.cx + u.h);
+    const z0 = Math.max(l.cz - l.h, u.cz - u.h), z1 = Math.min(l.cz + l.h, u.cz + u.h);
+    if (x1 - x0 > 0.5 && z1 - z0 > 0.5) found.push({ li, ui, x: (x0 + x1) / 2, z: (z0 + z1) / 2, area: (x1 - x0) * (z1 - z0) });
+  }));
+  const key = mode === "perLow" ? "li" : mode === "perUp" ? "ui" : null;
+  const keep = key ? [...new Set(found.map((f) => f[key]))].map((k) => found.filter((f) => f[key] === k).sort((p, r) => r.area - p.area)[0]) : found;
+  for (const f of keep) channel(...vert(f.x, f.z, lo, hi), back, lo, hi);
+}
+links(T_CLOUD, T_PLAT, "cloud", "platform", false, "perLow");   // provider -> platform
+links(T_PLAT, T_DATA, "platform", "data", false, "perUp");      // platform -> service
+links(T_DATA, T_RUN, "data", "runtime", true, "all");           // service <-> runtime
 // service -> neighbouring service on the data layer
 const LINKS = [[2, 0, 1, 0], [1, 0, 0, 0], [1, 0, 1, 1], [1, 1, 2, 1], [2, 0, 2, 1], [2, 1, 2, 2]];   // [from i,j, to i,j]
-LINKS.forEach(([fi, fj, ti, tj], n) => {
+for (const [fi, fj, ti, tj] of LINKS) {
   const [fx, fz] = cell(fi, fj), [tx, tz] = cell(ti, tj);
   const dx = Math.sign(tx - fx), dz = Math.sign(tz - fz);
   const [lo, hi] = [0.9, PITCH - 0.9];
-  channel((o) => o.set(fx + dx * lo, 0.1, fz + dz * lo), (o) => o.set(fx + dx * hi, 0.1, fz + dz * hi), byCell[fi + "," + fj][3], (n * 1.7) / 7 + 0.13, false);
-});
+  channel((o) => o.set(fx + dx * lo, 0.1, fz + dz * lo), (o) => o.set(fx + dx * hi, 0.1, fz + dz * hi), false, "data", "data");
+}
 
 const smooth = (u) => u * u * (3 - 2 * u);
 const pop = (u) => smooth(Math.min(1, u * 6, (1 - u) * 6));   // grow in, shrink out
@@ -353,6 +412,9 @@ function runStreak(f, g, from, to) {
 }
 function updateFlow(sec) {
   for (const c of channels) {
+    const on = c.la.visible && c.lb.visible;   // a channel needs both of its layers
+    c.guide.visible = c.ends[0].visible = c.ends[1].visible = on;
+    if (!on) { for (const f of [c.fwd, c.back]) if (f) f.head.visible = f.trail.visible = false; continue; }
     c.a(A); c.b(B);
     const pos = c.guide.geometry.attributes.position;
     pos.setXYZ(0, A.x, A.y, A.z); pos.setXYZ(1, B.x, B.y, B.z); pos.needsUpdate = true;
@@ -375,7 +437,8 @@ syncFlow();
 function tick(t) {
   const s = t / 1000;
   top.position.y = gapTop - TOP_Y;
-  cloud.position.y = -gapBottom - DROP_Y;
+  platform.position.y = -gapPlat - PLAT_Y;
+  cloud.position.y = -(gapPlat + gapCloud) - DROP_Y;
   place();
   if (flow.visible) updateFlow(s);
   const dir = camera.position.clone().normalize();
