@@ -20,8 +20,8 @@ const PITCH = 3;          // data grid pitch
 const DATA_L = 9.9;       // data slab side
 const TOP_L = DATA_L;   // runtime slab side, same footprint as the other layers
 const TOP_Y = 3.0;        // runtime slab surface height
-const PLAT_Y = -4.6;      // platform slab surface height
-const DROP_Y = -7.6;      // cloud tiles height
+const PLAT_Y = -3.0;      // platform slab surface height
+const DROP_Y = -6.0;      // cloud tiles height
 const ELEV = 23 * Math.PI / 180;
 
 // ---------- renderer / camera ----------
@@ -227,21 +227,18 @@ for (const [x, z, lines] of [[-q, -q, ["MCP", "SERVER"]], [-q, q, ["AIVEN", "RUN
 const platform = new THREE.Group();
 world.add(platform);
 platform.add(slab(rect(0, 0, DATA_L, DATA_L), 0.45, PLAT_Y, 0.42, C.green, 0x2a8f3d, 0.04));
-// A 2x2 block of the same 2.7 tiles as the data layer, sitting under Kafka, PG, DataHub and Valkey
-// and read clockwise: Find (left) > Start (back) > Run (right) > Pay (front).
+// Five of the data layer's 2.7 tiles along the front edges, under OpenSearch, Kafka, PG, Valkey and
+// ClickHouse, read in order from the left corner round the front: Find, Start, Run, Pay, Scale.
 const PLAT = [
-  [1, 0, "FIND", ["website, docs,", "console"]],
-  [1, 1, "START", ["sign-up, identity,", "control plane"]],
-  [2, 1, "RUN", ["fleet, clouds, SRE"]],
-  [2, 0, "PAY", ["billing, metering,", "FinOps"]],
+  [0, 0, "FIND", ["website, docs,", "console"]],
+  [1, 0, "START", ["sign-up, identity,", "control plane"]],
+  [2, 0, "RUN", ["fleet, clouds, SRE"]],
+  [2, 1, "PAY", ["billing, metering,", "FinOps"]],
+  [2, 2, "SCALE", []],
 ].map(([i, j, title, caption]) => ({ pos: cell(i, j), title, caption }));
 for (const { pos: [x, z], title, caption } of PLAT) {
   platform.add(slab(rect(x, z, 2.7, 2.7), 0.15, PLAT_Y + 0.05, 0.05, 0x090c14, 0x090c14, 0.01));
   platform.add(anchor(titledSprite(title, caption, hex(C.green)), x, PLAT_Y + 0.1, z, 1.4));
-}
-{ // slab name, set in the empty corner like the reference
-  const [x, z] = cell(0, 0);
-  platform.add(anchor(textSprite(["PLATFORM"], "#05080f", { size: LABEL }), x, PLAT_Y + 0.02, z, 0.6));
 }
 
 // ---------- controls: layer visibility and distance between layers ----------
@@ -278,8 +275,8 @@ function resize() {
   const w = innerWidth, hgt = innerHeight;
   renderer.setSize(w, hgt, false);
   for (const m of lineMats) m.resolution.set(w, hgt);
-  const ext = gapTop + gapPlat + gapCloud - 10.6;   // growth over the default stack height
-  const viewH = Math.max(13, 19.2 + ext * 0.95), viewW = 21.0 + Math.max(0, ext) * 0.2;
+  const ext = gapTop + gapPlat + gapCloud - 9;   // growth over the default stack height
+  const viewH = Math.max(13, 17.8 + ext * 0.95), viewW = 21.0 + Math.max(0, ext) * 0.2;
   const asp = w / hgt;
   let vh = viewH, vw = viewH * asp;
   if (vw < viewW) { vw = viewW; vh = viewW / asp; }

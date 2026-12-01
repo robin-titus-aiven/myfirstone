@@ -53,8 +53,8 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
   <h2>Layer spacing</h2>
   <div class="row"><span>Runtime ↔ Data</span><b id="gap-top-v">3.0</b></div>
   <input id="gap-top" type="range" min="0.6" max="7" step="0.1" value="3">
-  <div class="row"><span>Data ↔ Platform</span><b id="gap-plat-v">4.6</b></div>
-  <input id="gap-plat" type="range" min="0.6" max="8" step="0.1" value="4.6">
+  <div class="row"><span>Data ↔ Platform</span><b id="gap-plat-v">3.0</b></div>
+  <input id="gap-plat" type="range" min="0.6" max="7" step="0.1" value="3">
   <div class="row"><span>Platform ↔ Cloud</span><b id="gap-cloud-v">3.0</b></div>
   <input id="gap-cloud" type="range" min="0.6" max="7" step="0.1" value="3">
   <button id="reset">Reset spacing</button></div><div class="hint">drag to rotate · double-click to reset</div>
