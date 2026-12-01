@@ -45,6 +45,7 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
 <body><canvas id="c"></canvas>
 <div class="panel">
   <label class="switch"><span>Data flow <small>(F)</small></span><input id="flow" type="checkbox" checked><i></i></label>
+  <label class="switch"><span>Sway</span><input id="sway" type="checkbox" checked><i></i></label>
   <h2>Layers</h2>
   <label class="switch"><span>Runtime</span><input id="vis-runtime" type="checkbox" checked><i></i></label>
   <label class="switch"><span>Data services</span><input id="vis-data" type="checkbox" checked><i></i></label>

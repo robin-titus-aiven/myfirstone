@@ -264,8 +264,10 @@ for (const [id, set, def] of sliders) {
 let az = Math.PI / 4, azTarget = az, baseAz = az, userT = 0, drag = null;
 const camDist = 30;
 
+const swayToggle = document.getElementById("sway");   // the slow side-to-side camera sway
+
 function place() {
-  const sway = userT > 0 ? 0 : Math.sin(performance.now() / 2600) * 0.07;
+  const sway = userT > 0 || !swayToggle.checked ? 0 : Math.sin(performance.now() / 2600) * 0.07;
   const a = az + sway;
   camera.position.set(Math.sin(a) * Math.cos(ELEV) * camDist, Math.sin(ELEV) * camDist, Math.cos(a) * Math.cos(ELEV) * camDist);
   camera.lookAt(0, (gapTop - gapPlat - gapCloud) / 2 - 0.1, 0);   // centre of the stack
