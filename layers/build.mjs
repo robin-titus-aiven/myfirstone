@@ -53,6 +53,10 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
   <label class="switch"><span>Data services</span><input id="vis-data" type="checkbox" checked><i></i></label>
   <label class="switch"><span>Platform</span><input id="vis-platform" type="checkbox" checked><i></i></label>
   <label class="switch"><span>Cloud providers</span><input id="vis-cloud" type="checkbox" checked><i></i></label>
+  <h2>Color</h2>
+  <label class="switch"><span>Runtime</span><input id="col-runtime" type="checkbox" checked><i></i></label>
+  <label class="switch"><span>Data services</span><input id="col-data" type="checkbox" checked><i></i></label>
+  <label class="switch"><span>Platform</span><input id="col-platform" type="checkbox" checked><i></i></label>
   <h2>Layer spacing</h2>
   <div class="row"><span>Runtime ↔ Data</span><b id="gap-top-v">3.0</b></div>
   <input id="gap-top" type="range" min="0.6" max="7" step="0.1" value="3">

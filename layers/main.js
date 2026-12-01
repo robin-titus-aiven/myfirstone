@@ -103,7 +103,7 @@ function spriteFrom(c, w, h) {
   // The quad faces the camera (so type stays upright), but each pixel takes the depth of the
   // horizontal surface it lies on. Slabs above then occlude labels exactly as they occlude the tile.
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex }, size: { value: new THREE.Vector2(w, h) } },
+    uniforms: { map: { value: tex }, size: { value: new THREE.Vector2(w, h) }, gray: { value: 0 } },
     transparent: true, depthTest: true, depthWrite: false,
     vertexShader: `
       uniform vec2 size;
@@ -120,11 +120,13 @@ function spriteFrom(c, w, h) {
       }`,
     fragmentShader: `
       uniform sampler2D map;
+      uniform float gray;
       varying vec2 vUv;
       varying float vDepth;
       void main() {
         vec4 t = texture2D(map, vUv);
         if (t.a < 0.01) discard;
+        t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(0.2126, 0.7152, 0.0722))), gray);
         gl_FragColor = t;
         gl_FragDepth = vDepth;
         #include <colorspace_fragment>
@@ -273,6 +275,24 @@ for (const { pos: [x, z], title, caption } of PLAT) {
 
 // ---------- controls: layer visibility and distance between layers ----------
 const layers = { runtime: top, data, platform, cloud };
+
+// colour <-> grayscale for a whole layer: every material goes to its own luminance and back
+function setGray(group, gray) {
+  group.traverse((o) => {
+    if (!o.material) return;
+    for (const m of [].concat(o.material)) {
+      if (m.isShaderMaterial) { m.uniforms.gray.value = gray ? 1 : 0; continue; }
+      if (!m.color) continue;
+      m.userData.col ??= m.color.clone();
+      if (gray) { const c = m.userData.col, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; m.color.setRGB(l, l, l); }
+      else m.color.copy(m.userData.col);
+    }
+  });
+}
+for (const k of ["runtime", "data", "platform"]) {   // the cloud layer is always grayscale
+  const el = document.getElementById("col-" + k);
+  el.addEventListener("change", () => setGray(layers[k], !el.checked));
+}
 for (const [k, g] of Object.entries(layers)) {
   const el = document.getElementById("vis-" + k);
   el.addEventListener("change", () => { g.visible = el.checked; });
