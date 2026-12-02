@@ -41,7 +41,7 @@ writeFileSync(join(HERE, "platform-compare.html"), `<!doctype html>
   <section class="view"><canvas id="v1"></canvas>
     <div class="tag"><b>Version 1</b> · <em>current</em><span>5 tiles · find, start, run, pay, scale</span></div></section>
   <section class="view"><canvas id="v2"></canvas>
-    <div class="tag"><b>Version 2</b><span>7 tiles · control plane, identity, payment, iac &amp; api, console, web &amp; docs, sre</span></div></section>
+    <div class="tag"><b>Version 2</b><span>8 tiles · control plane, website, docs, console, identity, payment, iac &amp; api, sre</span></div></section>
 </main>
 <script type="module">${js}</script></body></html>
 `);

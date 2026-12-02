@@ -74,14 +74,15 @@ const V1 = [   // current
   [2, 1, "PAY", ["billing, metering,", "FinOps"]],
   [2, 2, "SCALE", []],
 ];
-const V2 = [   // read left to right, front row first
-  [0, 0, "CONTROL\nPLANE", []],
-  [1, 0, "IDENTITY", []],
-  [2, 0, "PAYMENT", []],
-  [0, 1, "IAC & API", []],
-  [1, 1, "CONSOLE", []],
-  [2, 1, "WEB & DOCS", []],
-  [0, 2, "SRE", []],
+const V2 = [   // Control Plane in the middle, the back corner left open
+  [1, 1, "CONTROL\nPLANE", []],
+  [0, 0, "WEBSITE", []],       // customer-facing tiles along the front
+  [1, 0, "DOCS", []],
+  [2, 0, "CONSOLE", []],
+  [2, 1, "IDENTITY", []],      // account tiles down the right
+  [2, 2, "PAYMENT", []],
+  [1, 2, "IAC & API", []],     // operator tiles at the back
+  [0, 1, "SRE", []],
 ];
 
 const views = [];
