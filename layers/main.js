@@ -495,6 +495,50 @@ flowToggle.addEventListener("change", syncFlow);
 addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") { flowToggle.checked = !flowToggle.checked; syncFlow(); } });
 syncFlow();
 
+// ---------- export: the scene exactly as it is on screen, as a transparent PNG ----------
+async function savePng(blob) {
+  const dl = await window.claude?.use?.("downloads");          // the viewer's save dialog when framed in claude.ai
+  if (dl) return dl.save({ filename: "aiven-layers.png", data: blob });
+  const a = document.createElement("a");                        // plain download anywhere else
+  a.href = URL.createObjectURL(blob); a.download = "aiven-layers.png"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function exportPng() {
+  const w = innerWidth, h = innerHeight, keep = renderer.getPixelRatio();
+  renderer.setPixelRatio(3);                                    // 3x for crisp type
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+  const full = document.createElement("canvas");               // copy before the buffer is cleared
+  full.width = canvas.width; full.height = canvas.height;
+  const g = full.getContext("2d");
+  g.drawImage(canvas, 0, 0);
+  renderer.setPixelRatio(keep);                                 // back to the live view
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+  // crop to the model, with a little air
+  const { data, width, height } = g.getImageData(0, 0, full.width, full.height);
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) for (let x = 0, i = y * width * 4 + 3; x < width; x++, i += 4) {
+    if (data[i] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) throw new Error("nothing to export");
+  const pad = Math.round(0.03 * Math.max(x1 - x0, y1 - y0));
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(width - 1, x1 + pad); y1 = Math.min(height - 1, y1 + pad);
+  const out = document.createElement("canvas");
+  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(full, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  const blob = await new Promise((res) => out.toBlob(res, "image/png"));
+  await savePng(blob);
+}
+const exportBtn = document.getElementById("export");
+exportBtn.addEventListener("click", async () => {
+  const label = exportBtn.textContent;
+  exportBtn.disabled = true; exportBtn.textContent = "Exporting…";
+  try { await exportPng(); exportBtn.textContent = "Saved"; }
+  catch (e) { exportBtn.textContent = e?.code === "declined" ? label : "Export failed"; }
+  setTimeout(() => { exportBtn.textContent = label; exportBtn.disabled = false; }, 1800);
+});
+
 function tick(t) {
   const s = t / 1000;
   top.position.y = gapTop - TOP_Y;

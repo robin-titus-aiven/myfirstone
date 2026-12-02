@@ -32,8 +32,9 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
   .row{display:flex;justify-content:space-between;margin:8px 0 3px}
   .row b{font-weight:400;color:#5FFA74}
   input[type=range]{width:100%;margin:0;accent-color:#5FFA74;cursor:pointer}
-  button{margin-top:10px;width:100%;padding:5px;background:transparent;color:#5FFA74;border:1px solid #5FFA74;border-radius:4px;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
-  button:hover{background:#5FFA74;color:#05080F}
+  button{margin-top:6px;width:100%;padding:5px;background:transparent;color:#5FFA74;border:1px solid #5FFA74;border-radius:4px;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
+  button:hover:not(:disabled){background:#5FFA74;color:#05080F}
+  button:disabled{opacity:.6;cursor:default}
   .switch{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px;cursor:pointer}
   .switch input{position:absolute;opacity:0}
   .switch i{width:26px;height:14px;border-radius:7px;background:#1F2430;position:relative;transition:background .15s}
@@ -64,7 +65,8 @@ writeFileSync(join(HERE, "layers.html"), `<!doctype html>
   <input id="gap-plat" type="range" min="0.6" max="7" step="0.1" value="3">
   <div class="row"><span>Platform ↔ Cloud</span><b id="gap-cloud-v">3.0</b></div>
   <input id="gap-cloud" type="range" min="0.6" max="7" step="0.1" value="3">
-  <button id="reset">Reset spacing</button></div><div class="hint">drag to rotate · double-click to reset</div>
+  <button id="reset">Reset spacing</button>
+  <button id="export">Export PNG</button></div><div class="hint">drag to rotate · double-click to reset</div>
 <script type="module">${js}</script></body></html>
 `);
 console.log("wrote layers.html");
