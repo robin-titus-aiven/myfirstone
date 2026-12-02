@@ -279,7 +279,7 @@ const PLAT = [
   [1, 0, "START", ["sign-up, identity,", "control plane"]],
   [2, 0, "RUN", ["fleet, clouds, SRE"]],
   [2, 1, "PAY", ["billing, metering,", "FinOps"]],
-  [2, 2, "SCALE", ["storage, compute,", "networking,", "observability"]],
+  [2, 2, "SCALE", ["storage, compute,", "networking"]],
 ].map(([i, j, title, caption]) => ({ pos: cell(i, j), title, caption }));
 for (const { pos: [x, z], title, caption } of PLAT) {
   outlinedTile(platform, x, z, 2.7, PLAT_Y, 0x090c14, 0x090c14, 0.03, true);   // outline only appears in grayscale
