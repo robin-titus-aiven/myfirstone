@@ -26,9 +26,9 @@ const ELEV = 23 * Math.PI / 180;
 
 // ---------- renderer / camera ----------
 const canvas = document.getElementById("c");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });   // transparent canvas; the page colour shows through
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setClearColor(C.bg);
+renderer.setClearColor(C.bg, 0);
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 scene.add(new THREE.AmbientLight(0xffffff, 1.0));
