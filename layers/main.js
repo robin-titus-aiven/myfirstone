@@ -484,9 +484,8 @@ function updateFlow(sec) {
   }
 }
 
-// toggle (off when the viewer prefers reduced motion)
+// toggle: off by default, switched on from the panel (or with F)
 const flowToggle = document.getElementById("flow");
-flowToggle.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const syncFlow = () => { flow.visible = flowToggle.checked; };
 flowToggle.addEventListener("change", syncFlow);
 addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") { flowToggle.checked = !flowToggle.checked; syncFlow(); } });
