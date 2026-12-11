@@ -323,14 +323,11 @@ for (const [id, set, def] of sliders) {
 }
 
 // ---------- view ----------
-let az = Math.PI / 4, azTarget = az, baseAz = az, userT = 0, drag = null;
+let az = Math.PI / 4, baseAz = az, drag = null;
 const camDist = 30;
 
-const swayToggle = document.getElementById("sway");   // the slow side-to-side camera sway
-
 function place() {
-  const sway = userT > 0 || !swayToggle.checked ? 0 : Math.sin(performance.now() / 2600) * 0.07;
-  const a = az + sway;
+  const a = az;
   camera.position.set(Math.sin(a) * Math.cos(ELEV) * camDist, Math.sin(ELEV) * camDist, Math.cos(a) * Math.cos(ELEV) * camDist);
   camera.lookAt(0, (gapTop - gapPlat - gapCloud) / 2 - 0.1, 0);   // centre of the stack
 }
@@ -350,10 +347,10 @@ function resize() {
 addEventListener("resize", resize);
 resize();
 
-canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, az }; userT = 1; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, az }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener("pointermove", (e) => { if (drag) az = drag.az - (e.clientX - drag.x) * 0.006; });
 canvas.addEventListener("pointerup", () => { drag = null; });
-canvas.addEventListener("dblclick", () => { az = baseAz; userT = 0; });
+canvas.addEventListener("dblclick", () => { az = baseAz; });
 
 // ---------- data flow ----------
 // Neutral dashed guides link tiles; a tiny dot travels along them and leaves a trace that fades. Vertical channels join each
